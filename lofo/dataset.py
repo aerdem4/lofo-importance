@@ -35,13 +35,16 @@ class Dataset:
         self.features = [[f] for f in list(set(self.features) - set(grouped_features))] + auto_groups
         self.feature_names = [" & ".join(feature_list) for feature_list in self.features]
 
+        if len(self.feature_names) + len(self.feature_groups) < 2:
+            raise ValueError("Dataset must have at least 2 features (including feature_groups) after auto-grouping!")
+
         if len(auto_groups) > 0:
             print("Automatically grouped features by correlation:")
             for i in range(len(auto_groups)):
                 print(i + 1, auto_groups[i])
 
         for feature_name, feature_matrix in self.feature_groups.items():
-            if not (isinstance(feature_matrix, np.ndarray) or isinstance(feature_matrix, ss.csr.csr_matrix)):
+            if not (isinstance(feature_matrix, np.ndarray) or isinstance(feature_matrix, ss.csr_matrix)):
                 raise Exception("Data type {dtype} is not a valid type!".format(dtype=type(feature_matrix)))
 
             if feature_matrix.shape[0] != self.num_rows:
@@ -53,24 +56,29 @@ class Dataset:
                 raise Exception(same_name_exception.format(name=feature_name))
 
     def auto_group_features(self, auto_group_threshold):
-        if auto_group_threshold == 1.0:
+        if not (0 <= auto_group_threshold <= 1):
+            raise Exception("auto_group_threshold must be between 0 and 1 (inclusive)!")
+        if auto_group_threshold == 1.0 or len(self.features) < 2:
             return [], []
         elif auto_group_threshold == 0.0:
             grouped_features = list(self.features)
             auto_groups = [set(self.features)]
             return grouped_features, auto_groups
-        elif 0 < auto_group_threshold < 1:
-            feature_matrix = self.df[self.features].values
+        else:
+            feature_matrix = np.empty((self.num_rows, len(self.features)), dtype=np.float64)
 
             for i, feature in enumerate(self.features):
                 if self.df[feature].dtype.name == "category":
-                    feature_series = self.df.groupby(feature)[self.target_name].transform("mean")
+                    feature_series = self.df.groupby(feature, observed=True)[self.target_name].transform("mean")
                 else:
                     feature_series = self.df[feature]
-                feature_matrix[:, i] = feature_series.fillna(feature_series.mean()).fillna(0).values
+                feature_series = feature_series.astype(np.float64)
+                feature_matrix[:, i] = feature_series.fillna(feature_series.mean()).fillna(0).to_numpy()
 
             corr_matrix, _ = spearmanr(np.nan_to_num(feature_matrix))
             corr_matrix = np.abs(corr_matrix)
+            if np.ndim(corr_matrix) == 0:
+                corr_matrix = np.array([[1.0, corr_matrix], [corr_matrix, 1.0]])
 
             G = nx.Graph()
 
@@ -88,8 +96,6 @@ class Dataset:
             auto_groups = [sorted(g) for g in groups]
             grouped_features = list(itertools.chain(*[list(g) for g in groups]))
             return grouped_features, auto_groups
-        else:
-            raise Exception("auto_group_threshold must be between 0 and 1 (inclusive)!")
 
     def getX(self, feature_to_remove, fit_params):
         """Get feature matrix and fit_params after removing a feature
@@ -122,7 +128,7 @@ class Dataset:
 
         has_sparse = False
         for feature_name, feature_matrix in self.feature_groups.items():
-            if feature_name != feature_to_remove and isinstance(feature_matrix, ss.csr.csr_matrix):
+            if feature_name != feature_to_remove and isinstance(feature_matrix, ss.csr_matrix):
                 has_sparse = True
 
         concat = np.hstack
