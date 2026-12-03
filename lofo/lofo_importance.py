@@ -50,7 +50,7 @@ class LOFOImportance:
         n_jobs: int | None = None,
         cv_groups: ArrayLike | None = None,
     ) -> None:
-        self.fit_params: dict[str, Any] = dict(fit_params) if fit_params else {}
+        self.fit_params = dict(fit_params) if fit_params else {}
         if model is None:
             model, dataset.df, categoricals, dataset.y = infer_model(
                 dataset.df, dataset.features, dataset.y, n_jobs
@@ -58,21 +58,21 @@ class LOFOImportance:
             self.fit_params["categorical_feature"] = categoricals
             n_jobs = 1
 
-        self.model: Any = model
-        self.dataset: Dataset = dataset
-        self.scoring: str | Callable[..., float] = scoring
+        self.model = model
+        self.dataset = dataset
+        self.scoring = scoring
         self.cv = cv
         self.cv_groups = cv_groups
-        self.n_jobs: int | None = n_jobs
+        self.n_jobs = n_jobs
 
         sklearn_version = tuple(map(int, sklearn.__version__.split(".")[:2]))
-        self._cv_param_name: str = "params" if sklearn_version >= (1, 4) else "fit_params"
+        self._cv_param_name = "params" if sklearn_version >= (1, 4) else "fit_params"
 
     def _get_cv_score(self, feature_to_remove: str | None) -> NDArray[np.floating[Any]]:
         X, fit_params = self.dataset.getX(feature_to_remove=feature_to_remove, fit_params=self.fit_params)
         y = self.dataset.y
 
-        kwargs: dict[str, Any] = {
+        kwargs = {
             self._cv_param_name: fit_params,
             "cv": self.cv,
             "scoring": self.scoring,

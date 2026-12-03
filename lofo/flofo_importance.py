@@ -46,18 +46,18 @@ class FLOFOImportance:
         scoring: str | Callable[..., float],
         n_jobs: int | None = None,
     ) -> None:
-        self.trained_model: Any = trained_model
-        self.df: pd.DataFrame = validation_df.copy()
-        self.features: list[str] = list(features)
-        self.target: str = target
-        self.n_jobs: int | None = n_jobs
+        self.trained_model = trained_model
+        self.df = validation_df.copy()
+        self.features = list(features)
+        self.target = target
+        self.n_jobs = n_jobs
         self.scorer = check_scoring(estimator=self.trained_model, scoring=scoring)
 
         # FLOFO defaults
-        self.num_bins: int = 10
-        self.shuffle_func: Callable[[Any], Any] = _default_shuffle
-        self.feature_group_len: int = 2
-        self.num_sampling: int = 10
+        self.num_bins = 10
+        self.shuffle_func = _default_shuffle
+        self.feature_group_len = 2
+        self.num_sampling = 10
 
         min_data_needed = 10 * (self.num_bins ** self.feature_group_len)
         if self.df.shape[0] < min_data_needed:

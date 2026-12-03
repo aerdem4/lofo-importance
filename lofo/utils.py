@@ -32,7 +32,7 @@ def parallel_apply(
     items: Sequence[T],
     n_jobs: int,
 ) -> list[tuple[T, R]]:
-    results: list[R] = Parallel(n_jobs=n_jobs)(delayed(func)(item) for item in items)
+    results = Parallel(n_jobs=n_jobs)(delayed(func)(item) for item in items)
     return list(zip(items, results))
 
 

@@ -83,11 +83,12 @@ def _plot_table(importance_df: pd.DataFrame) -> Any:
         style = "green" if mean_val > 0 else "red"
         score_text = Text(f"{mean_val:+.5f} ± {std_val:.5f}", style=style)
 
-        cells: list[Any] = [str(row["feature"]), score_text]
         if lofo_score_cols:
             fold_vals = row[lofo_score_cols].astype(float)
-            cells.append(f"{fold_vals.min():+.4f} / {fold_vals.median():+.4f} / {fold_vals.max():+.4f}")
-        table.add_row(*cells)
+            folds_str = f"{fold_vals.min():+.4f} / {fold_vals.median():+.4f} / {fold_vals.max():+.4f}"
+            table.add_row(str(row["feature"]), score_text, folds_str)
+        else:
+            table.add_row(str(row["feature"]), score_text)
 
     console = Console()
     if not console.is_jupyter:

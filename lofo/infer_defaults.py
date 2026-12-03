@@ -42,13 +42,13 @@ def infer_model(
     y_arr = np.asarray(y)
 
     if _is_classification_target(y_arr):
-        y_encoded: NDArray[Any] = np.asarray(LabelEncoder().fit_transform(y_arr))
+        y_encoded = np.asarray(LabelEncoder().fit_transform(y_arr))
         model_class: type[Any] = LGBMClassifier
     else:
         y_encoded = y_arr
         model_class = LGBMRegressor
 
-    categoricals: list[str] = (
+    categoricals = (
         df_copy[flatten_list(features)].select_dtypes(exclude=[np.number]).columns.tolist()
     )
     for feature in categoricals:

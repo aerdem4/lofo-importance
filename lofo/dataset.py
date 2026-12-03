@@ -41,19 +41,19 @@ class Dataset:
         feature_groups: dict[str, FeatureMatrix] | None = None,
         auto_group_threshold: float = 1.0,
     ) -> None:
-        self.df: pd.DataFrame = df.copy()
-        raw_features: list[str] = list(features)
-        self.feature_groups: dict[str, FeatureMatrix] = dict(feature_groups) if feature_groups else {}
+        self.df = df.copy()
+        raw_features = list(features)
+        self.feature_groups = dict(feature_groups) if feature_groups else {}
 
-        self.num_rows: int = df.shape[0]
-        self.target_name: str = target
-        self.y: NDArray[Any] = df[self.target_name].to_numpy()
+        self.num_rows = df.shape[0]
+        self.target_name = target
+        self.y = df[self.target_name].to_numpy()
 
         grouped_features, auto_groups = self._auto_group_features(raw_features, auto_group_threshold)
         grouped_set = set(grouped_features)
         ungrouped = list(dict.fromkeys(f for f in raw_features if f not in grouped_set))
-        self.features: list[list[str]] = [[f] for f in ungrouped] + auto_groups
-        self.feature_names: list[str] = [" & ".join(feature_list) for feature_list in self.features]
+        self.features = [[f] for f in ungrouped] + auto_groups
+        self.feature_names = [" & ".join(feature_list) for feature_list in self.features]
 
         if len(self.feature_names) + len(self.feature_groups) < 2:
             raise ValueError("Dataset must have at least 2 features (including feature_groups) after auto-grouping!")
