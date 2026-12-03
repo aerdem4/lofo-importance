@@ -7,7 +7,6 @@ import numpy as np
 import pandas as pd
 from numpy.typing import NDArray
 from sklearn.metrics import check_scoring
-from tqdm.autonotebook import tqdm
 
 from lofo.utils import lofo_to_df, parallel_apply
 
@@ -121,20 +120,7 @@ class FLOFOImportance:
         base_score = self._get_score(self.df)
         self.num_sampling = num_sampling
 
-        if self.n_jobs is not None and self.n_jobs != 1:
-            lofo_cv_scores = parallel_apply(self._run_seeded, feature_seeds, self.n_jobs)
-            lofo_cv_scores_normalized = np.array(
-                [base_score - lofo_cv_score for _, lofo_cv_score in lofo_cv_scores]
-            )
-            feature_order = [feature_seed[0] for feature_seed, _ in lofo_cv_scores]
-        else:
-            lofo_cv_scores_list = [
-                self._run(feature_name, num_sampling, seed=seed)
-                for feature_name, seed in tqdm(feature_seeds)
-            ]
-            lofo_cv_scores_normalized = np.array(
-                [base_score - lofo_cv_score for lofo_cv_score in lofo_cv_scores_list]
-            )
-            feature_order = list(self.features)
+        lofo_cv_scores = parallel_apply(self._run_seeded, feature_seeds, self.n_jobs)
+        lofo_cv_scores_normalized = np.array([base_score - score for score in lofo_cv_scores])
 
-        return lofo_to_df(lofo_cv_scores_normalized, feature_order)
+        return lofo_to_df(lofo_cv_scores_normalized, self.features)

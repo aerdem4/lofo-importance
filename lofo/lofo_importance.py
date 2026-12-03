@@ -9,7 +9,6 @@ import pandas as pd
 import sklearn
 from numpy.typing import ArrayLike, NDArray
 from sklearn.model_selection import BaseCrossValidator, cross_validate
-from tqdm.autonotebook import tqdm
 
 from lofo.dataset import Dataset
 from lofo.infer_defaults import infer_model
@@ -93,16 +92,7 @@ class LOFOImportance:
         base_cv_score = self._get_cv_score(feature_to_remove=None)
         feature_list = self.dataset.feature_names + list(self.dataset.feature_groups.keys())
 
-        if self.n_jobs is not None and self.n_jobs != 1:
-            lofo_cv_result = parallel_apply(self._get_cv_score, feature_list, self.n_jobs)
-            lofo_cv_scores_normalized = np.array(
-                [base_cv_score - lofo_cv_score for _, lofo_cv_score in lofo_cv_result]
-            )
-            feature_list = [feature for feature, _ in lofo_cv_result]
-        else:
-            lofo_cv_scores = [self._get_cv_score(feature_to_remove=f) for f in tqdm(feature_list)]
-            lofo_cv_scores_normalized = np.array(
-                [base_cv_score - lofo_cv_score for lofo_cv_score in lofo_cv_scores]
-            )
+        lofo_cv_scores = parallel_apply(self._get_cv_score, feature_list, self.n_jobs)
+        lofo_cv_scores_normalized = np.array([base_cv_score - score for score in lofo_cv_scores])
 
         return lofo_to_df(lofo_cv_scores_normalized, feature_list)

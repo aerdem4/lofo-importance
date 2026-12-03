@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 from joblib import Parallel, delayed
 from numpy.typing import NDArray
+from tqdm.autonotebook import tqdm
 
 T = TypeVar("T")
 R = TypeVar("R")
@@ -30,10 +31,11 @@ def lofo_to_df(
 def parallel_apply(
     func: Callable[[T], R],
     items: Sequence[T],
-    n_jobs: int,
-) -> list[tuple[T, R]]:
-    results = Parallel(n_jobs=n_jobs)(delayed(func)(item) for item in items)
-    return list(zip(items, results))
+    n_jobs: int | None,
+) -> list[R]:
+    if n_jobs is None or n_jobs == 1:
+        return [func(item) for item in tqdm(items)]
+    return Parallel(n_jobs=n_jobs)(delayed(func)(item) for item in items)
 
 
 def flatten_list(nested_list: Sequence[Sequence[T]]) -> list[T]:
