@@ -19,7 +19,7 @@ def _plot_matplotlib(
     except ImportError as exc:
         raise ImportError(
             "Matplotlib is required for plotting. "
-            "Install it with `pip install 'lofo-importance[plot]'`."
+            "Install it with `pip install matplotlib` (or `pip install 'lofo-importance[all]'`)."
         ) from exc
 
     df = importance_df.copy()
@@ -65,7 +65,7 @@ def _plot_table(importance_df: pd.DataFrame) -> Any:
     except ImportError as exc:
         raise ImportError(
             "Rich is required for `kind='table'`. "
-            "Install it with `pip install 'lofo-importance[rich]'`."
+            "Install it with `pip install rich` (or `pip install 'lofo-importance[all]'`)."
         ) from exc
 
     df = importance_df.sort_values("importance_mean", ascending=False).copy()

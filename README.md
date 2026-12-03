@@ -14,13 +14,10 @@ LOFO Importance can be installed using:
 pip install lofo-importance
 ```
 
-Optional extras are available for the default LightGBM model and visualization:
+To also install optional dependencies (LightGBM for the default model, Matplotlib and Rich for visualization):
 
 ```bash
-pip install "lofo-importance[lightgbm]"  # default LightGBM model when model=None
-pip install "lofo-importance[plot]"      # matplotlib plotting
-pip install "lofo-importance[rich]"      # Rich table view (kind="table")
-pip install "lofo-importance[all]"       # all optional dependencies
+pip install "lofo-importance[all]"
 ```
 
 ## Visualization

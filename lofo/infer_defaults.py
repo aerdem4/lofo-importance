@@ -32,7 +32,8 @@ def infer_model(
     except ImportError as exc:
         raise ImportError(
             "LightGBM is required for the default model when `model=None`. "
-            "Install it with `pip install 'lofo-importance[lightgbm]'` or pass an explicit `model`."
+            "Install it with `pip install lightgbm` (or `pip install 'lofo-importance[all]'`), "
+            "or pass an explicit `model`."
         ) from exc
 
     y_arr = np.asarray(dataset.y)

@@ -141,7 +141,7 @@ def test_default_model_missing_lightgbm(monkeypatch):
     dataset = Dataset(df=df, target="binary_target", features=["A", "B", "C", "D"])
     monkeypatch.setitem(sys.modules, "lightgbm", None)
 
-    with pytest.raises(ImportError, match="lofo-importance\\[lightgbm\\]"):
+    with pytest.raises(ImportError, match="lofo-importance\\[all\\]"):
         LOFOImportance(dataset, cv=4, scoring="roc_auc")
 
 

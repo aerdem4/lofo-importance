@@ -45,9 +45,6 @@ Repository = "https://github.com/aerdem4/lofo-importance"
 Issues = "https://github.com/aerdem4/lofo-importance/issues"
 
 [project.optional-dependencies]
-lightgbm = ["lightgbm>=3.3.0"]
-plot = ["matplotlib>=3.5.0"]
-rich = ["rich>=12.0.0"]
 all = [
     "lightgbm>=3.3.0",
     "matplotlib>=3.5.0",

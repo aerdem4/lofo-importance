@@ -37,7 +37,7 @@ def test_plot_matplotlib_kinds():
 def test_plot_table_kind():
     df = _sample_importance_df()
     if importlib.util.find_spec("rich") is None:
-        with pytest.raises(ImportError, match="lofo-importance\\[rich\\]"):
+        with pytest.raises(ImportError, match="lofo-importance\\[all\\]"):
             plot_importance(df, kind="table")
         return
 
