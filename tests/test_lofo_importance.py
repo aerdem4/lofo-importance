@@ -143,3 +143,15 @@ def test_default_model_missing_lightgbm(monkeypatch):
 
     with pytest.raises(ImportError, match="lofo-importance\\[lightgbm\\]"):
         LOFOImportance(dataset, cv=4, scoring="roc_auc")
+
+
+def test_is_classification_target():
+    import numpy as np
+    from lofo.infer_defaults import _is_classification_target
+
+    assert _is_classification_target(np.array([0, 1, 0, 1])) is True
+    assert _is_classification_target(np.array(["a", "b", "c", "a"])) is True
+    assert _is_classification_target(np.array([0, 1, 2, 3, 4] * 10)) is True
+    assert _is_classification_target(np.array([0, 1, 2, 3, 4, 5] * 10)) is False
+    assert _is_classification_target(np.array([0, 1, 2, 3, 4, 5] * 10), max_int_classes=6) is True
+    assert _is_classification_target(np.linspace(0.0, 1.0, 50)) is False

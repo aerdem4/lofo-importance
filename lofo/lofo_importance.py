@@ -53,7 +53,7 @@ class LOFOImportance:
         self.fit_params: dict[str, Any] = dict(fit_params) if fit_params else {}
         if model is None:
             model, dataset.df, categoricals, dataset.y = infer_model(
-                dataset.df, dataset.features, dataset.y, n_jobs, scoring=scoring
+                dataset.df, dataset.features, dataset.y, n_jobs
             )
             self.fit_params["categorical_feature"] = categoricals
             n_jobs = 1
