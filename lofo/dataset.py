@@ -1,138 +1,173 @@
+from __future__ import annotations
+
 import itertools
+from collections.abc import Sequence
+from typing import Any, Union
+
 import numpy as np
+import pandas as pd
 import scipy.sparse as ss
+from numpy.typing import NDArray
+from scipy.sparse.csgraph import connected_components
 from scipy.stats import spearmanr
+
 from lofo.utils import flatten_list
-import networkx as nx
+
+FeatureMatrix = Union[NDArray[Any], ss.csr_matrix]
 
 
 class Dataset:
-    """
-    Dataset for LOFO
+    """Dataset for LOFO.
+
     Parameters
     ----------
-    df: pandas dataframe
-    target: string
-        Column name for target within df
-    features: list of strings
-        List of column names within df
-    feature_groups: dict, optional
-        Name, value dictionary of feature groups as numpy.darray or scipy.csr.scr_matrix
-    auto_group_threshold: float, optional
-        Threshold for grouping correlated features together, must be between 0 and 1
+    df : pandas.DataFrame
+        Input dataframe containing features and target.
+    target : str
+        Column name for target within ``df``.
+    features : Sequence[str]
+        List of column names within ``df``.
+    feature_groups : dict[str, numpy.ndarray | scipy.sparse.csr_matrix], optional
+        Name-to-matrix dictionary of feature groups.
+    auto_group_threshold : float, optional
+        Threshold for grouping correlated features together, must be between 0 and 1.
     """
 
-    def __init__(self, df, target, features, feature_groups=None, auto_group_threshold=1.0):
-        self.df = df.copy()
-        self.features = list(features)
-        self.feature_groups = feature_groups if feature_groups else dict()
+    def __init__(
+        self,
+        df: pd.DataFrame,
+        target: str,
+        features: Sequence[str],
+        feature_groups: dict[str, FeatureMatrix] | None = None,
+        auto_group_threshold: float = 1.0,
+    ) -> None:
+        self.df: pd.DataFrame = df.copy()
+        raw_features: list[str] = list(features)
+        self.feature_groups: dict[str, FeatureMatrix] = dict(feature_groups) if feature_groups else {}
 
-        self.num_rows = df.shape[0]
-        self.target_name = target
-        self.y = df[self.target_name].values
+        self.num_rows: int = df.shape[0]
+        self.target_name: str = target
+        self.y: NDArray[Any] = df[self.target_name].to_numpy()
 
-        grouped_features, auto_groups = self.auto_group_features(auto_group_threshold)
-        self.features = [[f] for f in list(set(self.features) - set(grouped_features))] + auto_groups
-        self.feature_names = [" & ".join(feature_list) for feature_list in self.features]
+        grouped_features, auto_groups = self._auto_group_features(raw_features, auto_group_threshold)
+        grouped_set = set(grouped_features)
+        ungrouped = list(dict.fromkeys(f for f in raw_features if f not in grouped_set))
+        self.features: list[list[str]] = [[f] for f in ungrouped] + auto_groups
+        self.feature_names: list[str] = [" & ".join(feature_list) for feature_list in self.features]
 
         if len(self.feature_names) + len(self.feature_groups) < 2:
             raise ValueError("Dataset must have at least 2 features (including feature_groups) after auto-grouping!")
 
         if len(auto_groups) > 0:
             print("Automatically grouped features by correlation:")
-            for i in range(len(auto_groups)):
-                print(i + 1, auto_groups[i])
+            for i, group in enumerate(auto_groups, start=1):
+                print(i, group)
 
         for feature_name, feature_matrix in self.feature_groups.items():
             if not (isinstance(feature_matrix, np.ndarray) or isinstance(feature_matrix, ss.csr_matrix)):
-                raise Exception("Data type {dtype} is not a valid type!".format(dtype=type(feature_matrix)))
+                raise TypeError(f"Data type {type(feature_matrix)} is not a valid type!")
 
             if feature_matrix.shape[0] != self.num_rows:
-                raise Exception("Expected {expected} rows but got {n} rows!".format(expected=self.num_rows,
-                                                                                    n=feature_matrix.shape[0]))
+                raise ValueError(
+                    f"Expected {self.num_rows} rows but got {feature_matrix.shape[0]} rows!"
+                )
 
             if feature_name in self.feature_names:
-                same_name_exception = "Feature group name '{name}' is the same with one of the features!"
-                raise Exception(same_name_exception.format(name=feature_name))
+                raise ValueError(f"Feature group name '{feature_name}' is the same with one of the features!")
 
-    def auto_group_features(self, auto_group_threshold):
-        if not (0 <= auto_group_threshold <= 1):
-            raise Exception("auto_group_threshold must be between 0 and 1 (inclusive)!")
-        if auto_group_threshold == 1.0 or len(self.features) < 2:
-            return [], []
-        elif auto_group_threshold == 0.0:
-            grouped_features = list(self.features)
-            auto_groups = [set(self.features)]
-            return grouped_features, auto_groups
+    def auto_group_features(self, auto_group_threshold: float) -> tuple[list[str], list[list[str]]]:
+        if self.features and isinstance(self.features[0], list):
+            raw_features = flatten_list(self.features)
         else:
-            feature_matrix = np.empty((self.num_rows, len(self.features)), dtype=np.float64)
+            raw_features = list(self.features)  # type: ignore[arg-type]
+        return self._auto_group_features(raw_features, auto_group_threshold)
 
-            for i, feature in enumerate(self.features):
-                if self.df[feature].dtype.name == "category":
-                    feature_series = self.df.groupby(feature, observed=True)[self.target_name].transform("mean")
-                else:
-                    feature_series = self.df[feature]
-                feature_series = feature_series.astype(np.float64)
-                feature_matrix[:, i] = feature_series.fillna(feature_series.mean()).fillna(0).to_numpy()
-
-            corr_matrix, _ = spearmanr(np.nan_to_num(feature_matrix))
-            corr_matrix = np.abs(corr_matrix)
-            if np.ndim(corr_matrix) == 0:
-                corr_matrix = np.array([[1.0, corr_matrix], [corr_matrix, 1.0]])
-
-            G = nx.Graph()
-
-            for i in range(len(self.features)):
-                for j in range(i + 1, len(self.features)):
-                    if corr_matrix[i, j] > auto_group_threshold:
-                        G.add_edge(i, j)
-
-            subgraphs = [G.subgraph(c) for c in nx.connected_components(G)]
-
-            groups = []
-            for sg in subgraphs:
-                groups.append([self.features[node] for node in sg.nodes()])
-
-            auto_groups = [sorted(g) for g in groups]
-            grouped_features = list(itertools.chain(*[list(g) for g in groups]))
+    def _auto_group_features(
+        self,
+        raw_features: list[str],
+        auto_group_threshold: float,
+    ) -> tuple[list[str], list[list[str]]]:
+        if not (0 <= auto_group_threshold <= 1):
+            raise ValueError("auto_group_threshold must be between 0 and 1 (inclusive)!")
+        if auto_group_threshold == 1.0 or len(raw_features) < 2:
+            return [], []
+        if auto_group_threshold == 0.0:
+            grouped_features = list(raw_features)
+            auto_groups = [sorted(raw_features)]
             return grouped_features, auto_groups
 
-    def getX(self, feature_to_remove, fit_params):
-        """Get feature matrix and fit_params after removing a feature
+        feature_matrix = np.empty((self.num_rows, len(raw_features)), dtype=np.float64)
+
+        for i, feature in enumerate(raw_features):
+            if self.df[feature].dtype.name == "category":
+                feature_series = self.df.groupby(feature, observed=True)[self.target_name].transform("mean")
+            else:
+                feature_series = self.df[feature]
+            feature_series = feature_series.astype(np.float64)
+            feature_matrix[:, i] = feature_series.fillna(feature_series.mean()).fillna(0).to_numpy()
+
+        corr_matrix, _ = spearmanr(np.nan_to_num(feature_matrix))
+        corr_matrix = np.abs(corr_matrix)
+        if np.ndim(corr_matrix) == 0:
+            corr_matrix = np.array([[1.0, float(corr_matrix)], [float(corr_matrix), 1.0]])
+
+        adjacency = np.nan_to_num(corr_matrix, nan=0.0) > auto_group_threshold
+        np.fill_diagonal(adjacency, False)
+        _, labels = connected_components(adjacency, directed=False)
+
+        components: dict[int, list[str]] = {}
+        for idx, label in enumerate(labels):
+            components.setdefault(int(label), []).append(raw_features[idx])
+
+        auto_groups = [sorted(group) for group in components.values() if len(group) > 1]
+        grouped_features = list(itertools.chain.from_iterable(auto_groups))
+        return grouped_features, auto_groups
+
+    def getX(
+        self,
+        feature_to_remove: str | None,
+        fit_params: dict[str, Any],
+    ) -> tuple[FeatureMatrix, dict[str, Any]]:
+        """Get feature matrix and fit_params after removing a feature.
+
         Parameters
         ----------
-        feature_to_remove : string
-            feature name to remove
+        feature_to_remove : str or None
+            Feature name to remove, or ``None`` to keep all features.
         fit_params : dict
-            fit parameters for the model
+            Fit parameters for the model.
+
         Returns
         -------
-        X : numpy.darray or scipy.csr.scr_matrix
-            Feature matrix
-        fit_params: dict
-            Updated fit_params after feature removal
+        X : numpy.ndarray or scipy.sparse.csr_matrix
+            Feature matrix.
+        fit_params : dict
+            Updated fit_params after feature removal.
         """
-        feature_lists = [self.features[i] for i, feature_name in enumerate(self.feature_names)
-                         if feature_name != feature_to_remove]
+        feature_lists = [
+            self.features[i]
+            for i, feature_name in enumerate(self.feature_names)
+            if feature_name != feature_to_remove
+        ]
         feature_list = flatten_list(feature_lists)
-        concat_list = [self.df[feature_list].values]
+        concat_list: list[FeatureMatrix] = [self.df[feature_list].to_numpy()]
 
         for feature_name, feature_matrix in self.feature_groups.items():
             if feature_name != feature_to_remove:
                 concat_list.append(feature_matrix)
 
-        fit_params = fit_params.copy()
-        if "categorical_feature" in fit_params:
-            cat_features = [f for f in fit_params["categorical_feature"] if f != feature_to_remove]
-            fit_params["categorical_feature"] = [ix for ix, f in enumerate(feature_list) if (f in cat_features)]
+        updated_fit_params = fit_params.copy()
+        if "categorical_feature" in updated_fit_params:
+            cat_features = [f for f in updated_fit_params["categorical_feature"] if f != feature_to_remove]
+            updated_fit_params["categorical_feature"] = [
+                ix for ix, f in enumerate(feature_list) if f in cat_features
+            ]
 
-        has_sparse = False
-        for feature_name, feature_matrix in self.feature_groups.items():
-            if feature_name != feature_to_remove and isinstance(feature_matrix, ss.csr_matrix):
-                has_sparse = True
+        has_sparse = any(
+            feature_name != feature_to_remove and isinstance(feature_matrix, ss.csr_matrix)
+            for feature_name, feature_matrix in self.feature_groups.items()
+        )
 
-        concat = np.hstack
         if has_sparse:
-            concat = ss.hstack
-
-        return concat(concat_list), fit_params
+            return ss.hstack(concat_list).tocsr(), updated_fit_params
+        return np.hstack(concat_list), updated_fit_params

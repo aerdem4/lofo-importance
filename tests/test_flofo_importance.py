@@ -1,3 +1,4 @@
+import numpy as np
 from sklearn.model_selection import train_test_split
 from lightgbm import LGBMClassifier
 from data.test_data import generate_test_data
@@ -27,6 +28,7 @@ def test_flofo_importance():
     plot_importance(importance_df)
 
     assert is_feature_order_same.sum() == len(features), "Parallel FLOFO returned different result!"
+    assert np.allclose(importance_df["importance_mean"].values, importance_df_parallel["importance_mean"].values)
     assert val_df.equals(val_df_checkpoint), "LOFOImportance mutated the dataframe!"
     assert len(features) == importance_df.shape[0], "Missing importance value for some features!"
     assert importance_df["feature"].values[0] == "B", "Most important feature is different than B!"
