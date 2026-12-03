@@ -8,10 +8,26 @@ If a model is not passed as an argument to LOFO Importance, it will run LightGBM
 
 ## Install
 
-LOFO Importance can be installed using
+LOFO Importance can be installed using:
 
-```
+```bash
 pip install lofo-importance
+```
+
+To also install optional dependencies (LightGBM for the default model, Matplotlib and Rich for visualization):
+
+```bash
+pip install "lofo-importance[all]"
+```
+
+## Visualization
+
+`plot_importance` supports bar plots (`kind="default"`), fold boxplots (`kind="box"`), and a Rich summary table (`kind="table"`):
+
+```python
+plot_importance(importance_df, figsize=(12, 8))  # bar plot (default)
+plot_importance(importance_df, kind="box")       # per-fold boxplot
+plot_importance(importance_df, kind="table")     # Rich table
 ```
 
 ## Advantages of LOFO Importance

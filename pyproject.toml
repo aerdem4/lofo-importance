@@ -1,0 +1,74 @@
+[build-system]
+requires = ["setuptools>=77.0.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lofo-importance"
+version = "0.4.0"
+description = "Leave One Feature Out Importance"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.9"
+authors = [
+    { name = "Ahmet Erdem", email = "ahmeterd4@gmail.com" },
+]
+keywords = [
+    "feature-importance",
+    "feature-selection",
+    "explainable-ai",
+    "data-science",
+    "machine-learning",
+]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Operating System :: OS Independent",
+    "Typing :: Typed",
+]
+dependencies = [
+    "numpy>=1.21.0",
+    "pandas>=1.3.0",
+    "scipy>=1.7.0",
+    "scikit-learn>=1.0.0",
+    "joblib>=1.1.0",
+    "tqdm>=4.60.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/aerdem4/lofo-importance"
+Repository = "https://github.com/aerdem4/lofo-importance"
+Issues = "https://github.com/aerdem4/lofo-importance/issues"
+
+[project.optional-dependencies]
+all = [
+    "lightgbm>=3.3.0",
+    "matplotlib>=3.5.0",
+    "rich>=12.0.0",
+]
+dev = [
+    "pytest>=7.0.0",
+    "flake8>=6.0.0",
+    "mypy>=1.8.0",
+    "build>=1.0.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["lofo*"]
+
+[tool.setuptools.package-data]
+lofo = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.mypy]
+python_version = "3.9"
+warn_return_any = false
+warn_unused_configs = true
+ignore_missing_imports = true
