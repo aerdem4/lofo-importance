@@ -1,14 +1,13 @@
 from __future__ import annotations
 
-from collections.abc import Sequence
 from typing import Any
 
 import numpy as np
-import pandas as pd
-from numpy.typing import ArrayLike, NDArray
+from numpy.typing import NDArray
 from sklearn.preprocessing import LabelEncoder
 from sklearn.utils.multiclass import type_of_target
 
+from lofo.dataset import Dataset
 from lofo.utils import flatten_list
 
 
@@ -25,11 +24,9 @@ def _is_classification_target(y: NDArray[Any], max_int_classes: int = 5) -> bool
 
 
 def infer_model(
-    df: pd.DataFrame,
-    features: Sequence[Sequence[str]],
-    y: ArrayLike,
+    dataset: Dataset,
     n_jobs: int | None,
-) -> tuple[Any, pd.DataFrame, list[str], NDArray[Any]]:
+) -> tuple[Any, Dataset, list[str]]:
     try:
         from lightgbm import LGBMClassifier, LGBMRegressor
     except ImportError as exc:
@@ -38,23 +35,22 @@ def infer_model(
             "Install it with `pip install 'lofo-importance[lightgbm]'` or pass an explicit `model`."
         ) from exc
 
-    df_copy = df.copy()
-    y_arr = np.asarray(y)
+    y_arr = np.asarray(dataset.y)
 
     if _is_classification_target(y_arr):
-        y_encoded = np.asarray(LabelEncoder().fit_transform(y_arr))
+        dataset.y = np.asarray(LabelEncoder().fit_transform(y_arr))
         model_class: type[Any] = LGBMClassifier
     else:
-        y_encoded = y_arr
+        dataset.y = y_arr
         model_class = LGBMRegressor
 
     categoricals = (
-        df_copy[flatten_list(features)].select_dtypes(exclude=[np.number]).columns.tolist()
+        dataset.df[flatten_list(dataset.features)].select_dtypes(exclude=[np.number]).columns.tolist()
     )
     for feature in categoricals:
-        df_copy[feature] = LabelEncoder().fit_transform(df_copy[feature].astype(str))
+        dataset.df[feature] = LabelEncoder().fit_transform(dataset.df[feature].astype(str))
 
-    min_child_samples = max(1, int(0.01 * df_copy.shape[0]))
+    min_child_samples = max(1, int(0.01 * dataset.num_rows))
     model = model_class(min_child_samples=min_child_samples, n_jobs=n_jobs, verbose=-1)
 
-    return model, df_copy, categoricals, y_encoded
+    return model, dataset, categoricals
