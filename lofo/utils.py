@@ -21,8 +21,8 @@ def lofo_to_df(
     importance_df["importance_mean"] = lofo_scores.mean(axis=1)
     importance_df["importance_std"] = lofo_scores.std(axis=1)
 
-    for val_score in range(lofo_scores.shape[1]):
-        importance_df[f"val_imp_{val_score}"] = lofo_scores[:, val_score]
+    for val_score_idx in range(lofo_scores.shape[1]):
+        importance_df[f"val_imp_{val_score_idx}"] = lofo_scores[:, val_score_idx]
 
     return importance_df.sort_values("importance_mean", ascending=False)
 
