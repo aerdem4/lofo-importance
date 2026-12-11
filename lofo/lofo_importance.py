@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import warnings
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
 from typing import Any
 
 import numpy as np
@@ -58,7 +58,7 @@ class LOFOImportance:
         self.model = model
         self.dataset = dataset
         self.scoring = scoring
-        self.cv = cv
+        self.cv = list(cv) if isinstance(cv, Iterator) else cv
         self.cv_groups = cv_groups
         self.n_jobs = n_jobs
 

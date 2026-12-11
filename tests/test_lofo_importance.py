@@ -41,6 +41,20 @@ def test_multithreading():
     assert importance_df["feature"].values[0] == "B", "Most important feature is different than B!"
 
 
+def test_cv_split_iterator():
+    df = generate_test_data(200)
+    features = ["A", "B", "C", "D"]
+    dataset = Dataset(df=df, target="binary_target", features=features)
+    model = LogisticRegression(solver="liblinear")
+    splits = KFold(n_splits=3, shuffle=True, random_state=0).split(df)
+    split_list = list(splits)
+
+    expected = LOFOImportance(dataset, model=model, cv=split_list, scoring="accuracy").get_importance()
+    lofo = LOFOImportance(dataset, model=model, cv=iter(split_list), scoring="accuracy")
+
+    pd.testing.assert_frame_equal(lofo.get_importance(), expected)
+
+
 def test_default_model():
     df = generate_unstructured_test_data(1000)
     features = ["A", "B", "C", "D", "E"]
