@@ -33,6 +33,22 @@ def test_dataset():
     assert "D & D2" in d.feature_names and "F" in d.feature_groups.keys()
 
 
+@pytest.mark.parametrize("position", [0, 1, 2])
+def test_auto_group_with_constant_feature(position):
+    df = pd.DataFrame({
+        "constant": [1, 1, 1, 1],
+        "a": [1, 2, 3, 4],
+        "b": [4, 3, 2, 1],
+        "target": [0, 1, 0, 1],
+    })
+    features = ["a", "b"]
+    features.insert(position, "constant")
+
+    dataset = Dataset(df, target="target", features=features, auto_group_threshold=0.9)
+
+    assert dataset.feature_names == ["constant", "a & b"]
+
+
 def test_dataset_auto_group_edge_cases():
     df = generate_test_data(200)
 

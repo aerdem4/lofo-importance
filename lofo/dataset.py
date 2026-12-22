@@ -106,7 +106,16 @@ class Dataset:
             feature_series = feature_series.astype(np.float64)
             feature_matrix[:, i] = feature_series.fillna(feature_series.mean()).fillna(0).to_numpy()
 
-        corr_matrix, _ = spearmanr(np.nan_to_num(feature_matrix))
+        # A constant in either of the first two columns makes spearmanr return
+        # a single NaN, even when other columns are correlated.
+        np.nan_to_num(feature_matrix, copy=False)
+        if self.num_rows < 2:
+            return [], []
+        varying = np.flatnonzero(feature_matrix.min(axis=0) != feature_matrix.max(axis=0))
+        if len(varying) < 2:
+            return [], []
+
+        corr_matrix, _ = spearmanr(feature_matrix[:, varying])
         corr_matrix = np.abs(corr_matrix)
         if np.ndim(corr_matrix) == 0:
             corr_matrix = np.array([[1.0, float(corr_matrix)], [float(corr_matrix), 1.0]])
@@ -116,7 +125,7 @@ class Dataset:
         _, labels = connected_components(adjacency, directed=False)
 
         components: dict[int, list[str]] = {}
-        for idx, label in enumerate(labels):
+        for idx, label in zip(varying, labels):
             components.setdefault(int(label), []).append(raw_features[idx])
 
         auto_groups = [sorted(group) for group in components.values() if len(group) > 1]
