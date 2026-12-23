@@ -1,3 +1,4 @@
+import numpy as np
 import pandas as pd
 import pytest
 from data.test_data import generate_test_data, generate_unstructured_test_data
@@ -70,3 +71,61 @@ def test_dataset_auto_group_edge_cases():
         auto_group_threshold=0.5,
     )
     assert "int_col & nullable_int" in d_mixed.feature_names
+
+
+def test_dataset_drops_truly_constant_features_and_reports_names():
+    df = pd.DataFrame({
+        "constant": [1, 1, 1, 1],
+        "all_none": [None, None, None, None],
+        "varying": [1, 2, 3, 4],
+        "other": [0, 0, 1, 1],
+        "target": [0, 1, 0, 1],
+    })
+
+    with pytest.warns(UserWarning, match="Dropped constant features: .*'constant'.*'all_none'"):
+        dataset = Dataset(df, "target", ["constant", "varying", "all_none", "other"])
+
+    assert dataset.features == [["varying"], ["other"]]
+    assert "constant" not in dataset.df.columns
+    assert "all_none" not in dataset.df.columns
+
+
+@pytest.mark.parametrize("value", [1, 0, -np.inf])
+def test_auto_group_uses_missingness_for_single_value_feature(value):
+    df = pd.DataFrame({
+        "presence": [0, 1, 0, 1, 0, 1],
+        "sparse_value": [None, value, None, value, None, value],
+        "other": [0, 0, 1, 1, 2, 2],
+        "target": [0, 1, 0, 1, 0, 1],
+    })
+
+    dataset = Dataset(df, "target", ["presence", "sparse_value", "other"], auto_group_threshold=0.9)
+
+    assert dataset.feature_names == ["other", "presence & sparse_value"]
+
+
+def test_auto_group_falls_back_to_category_codes_for_constant_target_encoding():
+    df = pd.DataFrame({
+        "category": pd.Series(["a", "a", "b", "b", "c", "c"], dtype="category"),
+        "a": [0, 0, 1, 1, 2, 2],
+        "b": [1, 1, 0, 0, -1, -1],
+        "other": [0, 1, 2, 0, 1, 2],
+        "target": [0, 1, 0, 1, 0, 1],
+    })
+
+    dataset = Dataset(df, "target", ["category", "a", "b", "other"], auto_group_threshold=0.8)
+
+    assert dataset.feature_names == ["other", "a & b & category"]
+
+
+def test_auto_group_includes_missing_category_in_target_means():
+    df = pd.DataFrame({
+        "category": pd.Series(["a", "a", "b", "b", None, None], dtype="category"),
+        "mean": [0, 0, 1, 1, 2, 2],
+        "other": [0, 1, 0, 1, 0, 1],
+        "target": [0, 0, 1, 1, 2, 2],
+    })
+
+    dataset = Dataset(df, "target", ["category", "mean", "other"], auto_group_threshold=0.9)
+
+    assert dataset.feature_names == ["other", "category & mean"]
