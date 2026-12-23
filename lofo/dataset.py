@@ -49,6 +49,15 @@ class Dataset:
         self.target_name = target
         self.y = df[self.target_name].to_numpy()
 
+        constant_features = [
+            feature for feature in raw_features
+            if df[feature].nunique(dropna=False) <= 1
+        ]
+        if constant_features:
+            raw_features = [feature for feature in raw_features if feature not in constant_features]
+            self.df.drop(columns=constant_features, inplace=True)
+            print(f"Dropped constant features: {constant_features}")
+
         grouped_features, auto_groups = self._auto_group_features(raw_features, auto_group_threshold)
         grouped_set = set(grouped_features)
         ungrouped = list(dict.fromkeys(f for f in raw_features if f not in grouped_set))
@@ -99,23 +108,13 @@ class Dataset:
         feature_matrix = np.empty((self.num_rows, len(raw_features)), dtype=np.float64)
 
         for i, feature in enumerate(raw_features):
-            if self.df[feature].dtype.name == "category":
-                feature_series = self.df.groupby(feature, observed=True)[self.target_name].transform("mean")
-            else:
-                feature_series = self.df[feature]
+            feature_series = self._get_grouping_values(feature)
             feature_series = feature_series.astype(np.float64)
             feature_matrix[:, i] = feature_series.fillna(feature_series.mean()).fillna(0).to_numpy()
 
-        # A constant in either of the first two columns makes spearmanr return
-        # a single NaN, even when other columns are correlated.
-        np.nan_to_num(feature_matrix, copy=False)
         if self.num_rows < 2:
             return [], []
-        varying = np.flatnonzero(feature_matrix.min(axis=0) != feature_matrix.max(axis=0))
-        if len(varying) < 2:
-            return [], []
-
-        corr_matrix, _ = spearmanr(feature_matrix[:, varying])
+        corr_matrix, _ = spearmanr(feature_matrix)
         corr_matrix = np.abs(corr_matrix)
         if np.ndim(corr_matrix) == 0:
             corr_matrix = np.array([[1.0, float(corr_matrix)], [float(corr_matrix), 1.0]])
@@ -125,12 +124,28 @@ class Dataset:
         _, labels = connected_components(adjacency, directed=False)
 
         components: dict[int, list[str]] = {}
-        for idx, label in zip(varying, labels):
+        for idx, label in enumerate(labels):
             components.setdefault(int(label), []).append(raw_features[idx])
 
         auto_groups = [sorted(group) for group in components.values() if len(group) > 1]
         grouped_features = list(itertools.chain.from_iterable(auto_groups))
         return grouped_features, auto_groups
+
+    def _get_grouping_values(self, feature: str) -> pd.Series:
+        """Return numeric values for a feature used in auto-group correlation."""
+        feature_series = self.df[feature]
+        if feature_series.nunique(dropna=True) == 1 and feature_series.isna().any():
+            return feature_series.notna().astype(np.float64)
+        if feature_series.dtype.name == "category":
+            target_encoded = self.df.groupby(
+                feature,
+                observed=True,
+                dropna=False,
+            )[self.target_name].transform("mean")
+            if target_encoded.nunique(dropna=False) <= 1:
+                return feature_series.cat.codes
+            return target_encoded
+        return feature_series
 
     def getX(
         self,
