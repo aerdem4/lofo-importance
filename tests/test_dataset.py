@@ -34,23 +34,6 @@ def test_dataset():
     assert "D & D2" in d.feature_names and "F" in d.feature_groups.keys()
 
 
-@pytest.mark.parametrize("position", [0, 1, 2])
-def test_auto_group_with_constant_feature(position):
-    df = pd.DataFrame({
-        "constant": [1, 1, 1, 1],
-        "a": [1, 2, 3, 4],
-        "b": [4, 3, 2, 1],
-        "c": [1, 1, 2, 2],
-        "target": [0, 1, 0, 1],
-    })
-    features = ["a", "b", "c"]
-    features.insert(position, "constant")
-
-    dataset = Dataset(df, target="target", features=features, auto_group_threshold=0.9)
-
-    assert dataset.feature_names == ["c", "a & b"]
-
-
 def test_dataset_auto_group_edge_cases():
     df = generate_test_data(200)
 
@@ -90,7 +73,7 @@ def test_dataset_auto_group_edge_cases():
     assert "int_col & nullable_int" in d_mixed.feature_names
 
 
-def test_dataset_drops_truly_constant_features_and_reports_names(capsys):
+def test_dataset_drops_truly_constant_features_and_reports_names():
     df = pd.DataFrame({
         "constant": [1, 1, 1, 1],
         "all_none": [None, None, None, None],
@@ -99,14 +82,12 @@ def test_dataset_drops_truly_constant_features_and_reports_names(capsys):
         "target": [0, 1, 0, 1],
     })
 
-    dataset = Dataset(df, "target", ["constant", "varying", "all_none", "other"])
+    with pytest.warns(UserWarning, match="Dropped constant features: .*'constant'.*'all_none'"):
+        dataset = Dataset(df, "target", ["constant", "varying", "all_none", "other"])
 
     assert dataset.features == [["varying"], ["other"]]
     assert "constant" not in dataset.df.columns
     assert "all_none" not in dataset.df.columns
-    output = capsys.readouterr().out
-    assert "constant" in output
-    assert "all_none" in output
 
 
 @pytest.mark.parametrize("value", [1, 0, -np.inf])

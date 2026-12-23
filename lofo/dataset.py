@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import itertools
+import warnings
 from collections.abc import Sequence
 from typing import Any, Union
 
@@ -56,7 +57,7 @@ class Dataset:
         if constant_features:
             raw_features = [feature for feature in raw_features if feature not in constant_features]
             self.df.drop(columns=constant_features, inplace=True)
-            print(f"Dropped constant features: {constant_features}")
+            warnings.warn(f"Dropped constant features: {constant_features}", UserWarning, stacklevel=2)
 
         grouped_features, auto_groups = self._auto_group_features(raw_features, auto_group_threshold)
         grouped_set = set(grouped_features)
