@@ -129,3 +129,17 @@ def test_auto_group_includes_missing_category_in_target_means():
     dataset = Dataset(df, "target", ["category", "mean", "other"], auto_group_threshold=0.9)
 
     assert dataset.feature_names == ["other", "category & mean"]
+
+
+@pytest.mark.parametrize("dtype", [object, "string"])
+def test_auto_group_supports_string_features(dtype):
+    df = pd.DataFrame({
+        "text": pd.Series(["a", "a", "b", "b", "c", "c"], dtype=dtype),
+        "mean": [0, 0, 1, 1, 2, 2],
+        "other": [0, 1, 0, 1, 0, 1],
+        "target": [0, 0, 1, 1, 2, 2],
+    })
+
+    dataset = Dataset(df, "target", ["text", "mean", "other"], auto_group_threshold=0.9)
+
+    assert dataset.feature_names == ["other", "mean & text"]
