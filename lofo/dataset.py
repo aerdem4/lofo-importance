@@ -137,14 +137,14 @@ class Dataset:
         feature_series = self.df[feature]
         if feature_series.nunique(dropna=True) == 1 and feature_series.isna().any():
             return feature_series.notna().astype(np.float64)
-        if feature_series.dtype.name == "category":
+        if not pd.api.types.is_numeric_dtype(feature_series):
             target_encoded = self.df.groupby(
                 feature,
                 observed=True,
                 dropna=False,
             )[self.target_name].transform("mean")
             if target_encoded.nunique(dropna=False) <= 1:
-                return feature_series.cat.codes
+                return feature_series.astype("category").cat.codes
             return target_encoded
         return feature_series
 
